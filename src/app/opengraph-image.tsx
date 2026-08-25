@@ -69,7 +69,7 @@ export default function Image() {
             textTransform: 'uppercase',
           }}
         >
-          flow-health.ch
+          flowhealth.ch
         </div>
       </div>
     ),

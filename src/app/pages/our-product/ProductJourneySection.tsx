@@ -99,25 +99,19 @@ export default function ProductJourneySection() {
           </p>
         </div>
 
-        {/* Desktop: cards carry their own icon — the connector rail stole
-            width from the copy and added no information */}
-        <div className="hidden md:flex gap-4">
+        {/* Desktop: two rows of three equal-width cards, no icons */}
+        <div className="hidden md:grid grid-cols-3 gap-4">
           {CHAPTERS.map((ch) => (
             <div
               key={ch.year}
-              className="flex-1 rounded-xl border border-ink/[8.2%] bg-white p-5 shadow-[0_2px_12px_rgba(30,24,84,0.05)] flex flex-col gap-3"
+              className="rounded-xl border border-ink/[8.2%] bg-white p-5 shadow-[0_2px_12px_rgba(30,24,84,0.05)] flex flex-col gap-3"
             >
-              <div className="flex items-center gap-3">
-                <span className="shrink-0 w-10 h-10 rounded-full bg-gradient-to-br from-brand to-ink flex items-center justify-center text-white">
-                  {ch.icon}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="text-micro tracking-[0.18em] uppercase font-semibold text-brand">{ch.label}</span>
-                    <span className="text-micro font-semibold text-ink/55 tabular-nums">{ch.year}</span>
-                  </div>
-                  <p className="flow-h5 leading-snug">{ch.heading}</p>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="text-micro tracking-[0.18em] uppercase font-semibold text-brand">{ch.label}</span>
+                  <span className="text-micro font-semibold text-ink/55 tabular-nums">{ch.year}</span>
                 </div>
+                <p className="flow-h5 leading-snug">{ch.heading}</p>
               </div>
               <p className="text-xs text-[rgba(30,24,84,0.72)] leading-[1.6]">{ch.body}</p>
             </div>
