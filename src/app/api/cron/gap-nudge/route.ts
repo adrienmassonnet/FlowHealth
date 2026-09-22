@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/ritual/supabase';
 import { sendGapNudge } from '@/lib/ritual/klaviyo';
-import { captureServerEvent } from '@/lib/ritual/posthog';
+import { captureServerEvent } from '@/lib/posthog-server';
 
 // Vercel Cron Job — runs every hour
 // Finds profiles whose last scan was >96h ago and haven't received a nudge yet

@@ -398,6 +398,13 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
               </div>
             </div>
 
+            {/* Supplement disclaimer — required wherever product structure-function claims appear */}
+            <p className="mt-8 text-xs leading-relaxed text-[rgba(30,24,84,0.4)]">
+              This article is for general education and is not medical advice. Statements about dietary
+              supplements have not been evaluated by the Food and Drug Administration. Flow is a food
+              supplement and is not intended to diagnose, treat, cure, or prevent any disease.
+            </p>
+
             {/* Back link */}
             <div className="mt-8">
               <Link href="/pages/blog-posts"

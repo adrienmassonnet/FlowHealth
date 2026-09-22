@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyCode, isLockedOut, attemptsRemaining, shouldLock, lockoutUntil } from '@/lib/ritual/otp';
 import { db } from '@/lib/ritual/supabase';
-import { captureServerEvent } from '@/lib/ritual/posthog';
-import { processScan } from '@/lib/ritual/state-machine';
+import { captureServerEvent } from '@/lib/posthog-server';
 import crypto from 'crypto';
 
 export async function POST(req: NextRequest) {
@@ -42,10 +41,10 @@ export async function POST(req: NextRequest) {
 
       const remaining = attemptsRemaining(otpRecord.attempt_count + 1);
 
-      await captureServerEvent(email, 'otp_failed', { attempts_remaining: remaining });
+      await captureServerEvent(deviceToken, 'otp_failed', { attempts_remaining: remaining });
 
       if (lockUser) {
-        await captureServerEvent(email, 'otp_locked', { locked_until: newLockoutUntil?.toISOString() });
+        await captureServerEvent(deviceToken, 'otp_locked', { locked_until: newLockoutUntil?.toISOString() });
         return NextResponse.json(
           { error: 'locked', locked_until: newLockoutUntil?.toISOString() },
           { status: 429 }
@@ -86,6 +85,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: true,
       device_token: hashedToken,
+      profile_id: profile.id,
       state: isNewProfile ? 'first_time_success' : 'returning',
       sequence_position: profile.sequence_position,
     });

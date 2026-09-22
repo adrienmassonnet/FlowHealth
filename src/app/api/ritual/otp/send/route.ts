@@ -3,7 +3,7 @@ import { verifyRitualEligibility } from '@/lib/ritual/shopify-admin';
 import { generateCode, hashCode, otpExpiresAt } from '@/lib/ritual/otp';
 import { db } from '@/lib/ritual/supabase';
 import { sendOtp } from '@/lib/ritual/klaviyo';
-import { captureServerEvent } from '@/lib/ritual/posthog';
+import { captureServerEvent } from '@/lib/posthog-server';
 
 export async function POST(req: NextRequest) {
   try {
@@ -24,7 +24,6 @@ export async function POST(req: NextRequest) {
       : await verifyRitualEligibility(email);
 
     if (!eligible) {
-      await captureServerEvent(email, 'shopify_order_not_found', { email_masked: maskEmail(email) });
       return NextResponse.json({ error: 'not_found' }, { status: 404 });
     }
 
@@ -39,21 +38,16 @@ export async function POST(req: NextRequest) {
     await db.otpRequests.create(email, hash, expiresAt);
 
     // Ensure profile exists (upsert with order id if first time)
-    await db.profiles.upsert(email, { shopify_order_id: orderId });
+    const profile = await db.profiles.upsert(email, { shopify_order_id: orderId });
 
     // Send via Klaviyo
     await sendOtp(email, code);
 
-    await captureServerEvent(email, 'otp_sent', { email_masked: maskEmail(email) });
+    await captureServerEvent(profile.id, 'otp_sent');
 
     return NextResponse.json({ sent: true });
   } catch (err) {
     console.error('[otp/send]', err);
     return NextResponse.json({ error: 'server_error' }, { status: 500 });
   }
-}
-
-function maskEmail(email: string): string {
-  const [local, domain] = email.split('@');
-  return `${local[0]}${'•'.repeat(Math.min(local.length - 1, 5))}@${domain}`;
 }

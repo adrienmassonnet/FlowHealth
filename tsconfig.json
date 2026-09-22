@@ -41,6 +41,7 @@
   "exclude": [
     "node_modules",
     "content-engine",
-    "ritual-content-studio"
+    "ritual-content-studio",
+    "supabase/functions"
   ]
 }

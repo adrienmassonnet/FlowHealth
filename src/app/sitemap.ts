@@ -1,11 +1,15 @@
 import type { MetadataRoute } from 'next';
 import { getProducts } from '@/lib/shopify';
-import { getBlogPosts } from '@/lib/content';
+import { getBlogPosts, getEducationalLandingPageSlugs } from '@/lib/content';
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.flowhealth.ch';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [products, blogPosts] = await Promise.all([getProducts(), getBlogPosts()]);
+  const [products, blogPosts, learnSlugs] = await Promise.all([
+    getProducts(),
+    getBlogPosts(),
+    getEducationalLandingPageSlugs(),
+  ]);
 
   const staticPages: MetadataRoute.Sitemap = [
     { url: SITE_URL, lastModified: new Date(), changeFrequency: 'weekly', priority: 1.0 },
@@ -37,5 +41,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.6,
   }));
 
-  return [...staticPages, ...productPages, ...blogPages];
+  const learnPages: MetadataRoute.Sitemap = learnSlugs.map((slug) => ({
+    url: `${SITE_URL}/learn/${slug}`,
+    lastModified: new Date(),
+    changeFrequency: 'monthly',
+    priority: 0.7,
+  }));
+
+  return [...staticPages, ...productPages, ...blogPages, ...learnPages];
 }

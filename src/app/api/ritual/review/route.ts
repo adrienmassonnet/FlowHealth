@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { captureServerEvent } from '@/lib/posthog-server';
 
 function getDb() {
   const url = process.env.SUPABASE_URL!;
@@ -36,6 +37,11 @@ export async function POST(req: NextRequest) {
       profile_id: profile.id,
       rating: body.rating ?? null,
       noticed: body.noticed ?? null,
+      will_continue: body.continue ?? null,
+    });
+
+    await captureServerEvent(profile.id, 'ritual_review_submitted', {
+      rating: body.rating ?? null,
       will_continue: body.continue ?? null,
     });
 

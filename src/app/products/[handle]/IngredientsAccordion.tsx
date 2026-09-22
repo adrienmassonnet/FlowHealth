@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { EASE } from '@/lib/animation';
@@ -33,6 +34,26 @@ function getPills(name: string): string[] {
   return ingredientPillsRaw.find((e) => e.keywords.some((k) => lower.includes(k)))?.pills ?? [];
 }
 
+// Ingredients with a full scientific review published. Populated one at a time
+// as reviews are written — absence means no icon is shown for that ingredient.
+const ingredientReviewSlugs: Array<{ keywords: string[]; slug: string }> = [
+  { keywords: ["lion's mane", 'lion mane'], slug: 'lions-mane-brain' },
+];
+
+function getReviewSlug(name: string): string | null {
+  const lower = name.toLowerCase();
+  return ingredientReviewSlugs.find((e) => e.keywords.some((k) => lower.includes(k)))?.slug ?? null;
+}
+
+function ScienceIcon({ className }: { className?: string }) {
+  return (
+    <svg width="11" height="11" viewBox="0 0 14 14" fill="none" className={className} aria-hidden="true">
+      <path d="M2 2.5C2 2.22 2.22 2 2.5 2H6a1.5 1.5 0 0 1 1.5 1.5V12A1 1 0 0 0 7 11H2.5A.5.5 0 0 1 2 10.5V2.5Z" stroke="currentColor" strokeWidth="1.1" strokeLinejoin="round" />
+      <path d="M12 2.5c0-.28-.22-.5-.5-.5H8a1.5 1.5 0 0 0-1.5 1.5V12A1 1 0 0 1 7 11h4.5a.5.5 0 0 0 .5-.5V2.5Z" stroke="currentColor" strokeWidth="1.1" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 const categories: Record<string, string> = {
   all: 'All',
   Cognitive: 'Cognitive',
@@ -47,6 +68,7 @@ const categories: Record<string, string> = {
 const ITEMS_PER_PAGE = 6;
 
 function IngredientTile({ name, tagline, image, onClick }: { name: string; tagline: string; image: string; onClick: () => void }) {
+  const reviewSlug = getReviewSlug(name);
   return (
     <div
       className="cursor-pointer rounded-2xl overflow-hidden border border-ink/[12.5%] group"
@@ -64,6 +86,17 @@ function IngredientTile({ name, tagline, image, onClick }: { name: string; tagli
           />
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/15 to-transparent" />
+        {reviewSlug && (
+          <Link
+            href={`/pages/blog-posts/${reviewSlug}`}
+            onClick={(e) => { e.stopPropagation(); trackEvent('product_ingredient_review_open'); }}
+            aria-label={`Read the full scientific review of ${name}`}
+            title="Read the full scientific review"
+            className="absolute top-2 right-2 w-6 h-6 rounded-full bg-white/25 backdrop-blur-sm border border-white/40 flex items-center justify-center text-white hover:bg-white/40 transition-colors duration-200"
+          >
+            <ScienceIcon />
+          </Link>
+        )}
         <div className="absolute bottom-0 left-0 right-0 p-3">
           <p className="text-sm font-semibold text-white leading-snug">{name}</p>
           {tagline && (
@@ -364,13 +397,23 @@ export default function IngredientsAccordion({ ingredients, variant = 'tile', ac
               )}
               <p className="text-sm text-ink/65 leading-[1.55] mb-4">{activeCard.description}</p>
               {getPills(activeCard.name).length > 0 && (
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-1.5 mb-4">
                   {getPills(activeCard.name).map((pill) => (
                     <span key={pill} className="text-xs tracking-wide px-2.5 py-1 rounded-full bg-brand/8 text-brand font-medium border border-brand/15">
                       {pill}
                     </span>
                   ))}
                 </div>
+              )}
+              {getReviewSlug(activeCard.name) && (
+                <Link
+                  href={`/pages/blog-posts/${getReviewSlug(activeCard.name)}`}
+                  onClick={() => trackEvent('product_ingredient_review_open')}
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:text-ink transition-colors duration-200"
+                >
+                  <ScienceIcon />
+                  Read the full scientific review
+                </Link>
               )}
             </div>
           </motion.div>

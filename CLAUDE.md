@@ -166,9 +166,25 @@ The PDP renders a swappable `productHero` headline and reordered `healthBenefit`
 - `getEntriesForTag(contentType, tagSlug, fallback)` — generic, reused for every tag-aware content type. **Never add a new function per tag or a hardcoded `if (tag === 'x')` branch** — new personas/benefits are Contentful-only content changes, not code changes.
 - Both wrapped in `unstable_cache`, tagged per Contentful content type (`contentful:{contentType}`), invalidated via `/api/revalidate` reading `sys.contentType.sys.id` from the webhook payload.
 
-**Locked taxonomy** (dimension: `persona` | `benefit`):
+**Locked taxonomy** (dimension: `persona` | `benefit` | `blogCategory`):
 - Personas: `entrepreneurs`, `athletes`, `hyper-thinkers`, `wellness-enthusiasts`, `general` (fallback)
 - Benefits: reuses the 8 existing `healthBenefit` slugs as tag values — never duplicate as new tag text
+- `blogCategory` (added 2026-09-20): `focus`, `ingredients`, `lifestyle`, `science` — the blog index filter
+  pills (`BlogPostsClient.tsx`), now editor-managed via `getBlogCategories()`. Add/rename/reorder a category
+  by creating a `contentTag` entry here, no code change. `blogPost.categoryTag` (Link → contentTag) is the
+  managed field; the older free-text `blogPost.category` still works as a fallback for un-migrated posts —
+  `mapBlogPost()` prefers `categoryTag` when linked.
+- `blogPost.contentTags` (Link[] → contentTag, added 2026-09-20) reuses `persona`/`benefit` tags to drive
+  the educational-landing-page "science" section — see that section below.
+
+**Contentful plan is at its content-type cap.** The space has exactly 25 content types and creating a
+26th returns `403 usageExceeded`. Confirmed by attempting to add a `blogCategory` content type — it failed;
+the working fix was reusing the existing `contentTag` type with a new `dimension` value instead (adding
+*fields* to an existing content type, e.g. `blogPost.categoryTag`/`contentTags`, is **not** blocked, only
+new content types are). This means the `educationalLandingPage` content type referenced elsewhere in this
+doc **does not exist live** — the `/learn/[slug]` pages are currently running entirely on the
+`content-data.ts` fallback in production. Do not create a new content type without first confirming a
+plan upgrade or freeing a slot (an unused type would need to be deleted — check with Adrien first).
 
 **Currently wired:** `productHero.headline`, `healthBenefit` (reorder via tag match).
 **Not yet wired** (do not assume tag-aware without confirming first): hero image, product description (Shopify-sourced, shared default by design), tab order (`ProductNavTabs.tsx`'s `TAB_GROUPS` — flattened via `.flatMap()` into one visual row, group labels unused at render, confirmed drop-in-swappable if this ever gets built), Timeline, Ingredients, How to Use, Testimonials, Product specs (all Contentful-connected but not tag-aware).
@@ -176,6 +192,141 @@ The PDP renders a swappable `productHero` headline and reordered `healthBenefit`
 **Content variant handoffs arrive in a standard format:** tag(s), headline, benefit-lead override. Standard checklist per variant: check for an existing entry matching the tag combination first (report back with a link rather than duplicating), create/tag if none exists, publish, verify live via Delivery API, live-test with the actual `?campaign=` value.
 
 **Tag governance:** `scripts/audit-content-tags.mjs` lists every `contentTag` entry and flags ones with zero references from `productHero` or `healthBenefit` ("orphaned" — exist in Contentful but link from nothing, so they have no visible effect). Read-only, never deletes anything. Run it quarterly; review any flagged tags with Adrien before deleting — no automatic deletion, ever. Note: `general` (the persona fallback) is expected to show as orphaned by design — it's the default, not meant to be referenced directly, not a real gap.
+
+---
+
+## Educational Landing Pages (`/learn/[slug]`)
+
+Top-of-funnel, angle/persona-matched pages, layered on the **same** tag-resolution system as the
+PDP — a repeatable template, not a one-off. First instance: `strategic-athletes`.
+
+- **Route:** `src/app/learn/[slug]/page.tsx` (server component) + presentational pieces in
+  `src/app/learn/[slug]/sections.tsx` (client component, `LearnHero` / `LearnScienceCards` /
+  `LearnComparison`). `slug` is both the route param and the campaign/angle key; `?campaign=`
+  overrides it for tag/blog matching, and every `utm_*` param plus `campaign` is forwarded to
+  `/products/flow` on every CTA via `buildProductHref()`. `generateStaticParams` comes from
+  `getEducationalLandingPageSlugs()` — adding a slug to the data automatically produces a static route,
+  no route-file changes needed.
+- **Content model — static-only today:** the `educationalLandingPage` Contentful content type is
+  wired in `content.ts`/`contentful.ts` but does **not exist live** (space is at the 25-content-type
+  plan cap; see "Content Layer — Contentful" above). Every page currently resolves 100% from the
+  `educationalLandingPages` array in `content-data.ts`. Sub-content still comes from Contentful where
+  it already has a home: blog posts (tag-matched), FAQ items (category-matched), ingredient
+  name/image lookups (`ingredient` content type). **If the CF entry is ever created, adding fields to
+  it is fine (not blocked); creating the *type* needs a freed content-type slot first.**
+- **Sections (top to bottom):** hero → problem ("N systems" grid, exactly 4 cards, icons are
+  positional in `SystemIcon` so `problemSystems` must stay in energy → focus → mood → coordination
+  order) → dedicated ingredients section (grouped by system, exactly 2 ingredients per system,
+  followed by a persona-agnostic "Flow contains N ingredients" classification-breakdown card) →
+  science cards → comparison ("Flow at a glance" — persona-tailored heading/intro/spec tiles/price
+  CTA on the left, a Flow-vs-alternative table on the right) → gated objections block (testimonials /
+  certification, only if real) → FAQ (tabbed) → no site nav, no footer sticky CTA on these routes.
+- **No nav, no sticky CTA:** `ChromeVisibility` (`src/app/components/ChromeVisibility.tsx`) hides the
+  site `<Header>` for any path starting `/learn/` — prefix match, so it covers new slugs
+  automatically. The mobile-sticky "Get Flow" bar was removed entirely for this archetype (industry
+  convention for landing pages: no exit routes other than the CTA).
+- **Science-section blog resolution** (`resolveScienceBlogPosts` in `content.ts`), priority order:
+  1. `educationalLandingPage.blogPosts` references — hand-picked, kept in order (only reachable once
+     the CF entry exists).
+  2. **Tag-driven:** posts whose `blogPost.contentTags` (reference field → `contentTag`) link to the
+     page slug, then to each `relatedTagSlugs` entry. Uses the generic `getEntriesForTag('blogPost',
+     slug, [], {}, 'contentTags')` — same helper/architecture as the PDP's `productHero`/`healthBenefit`,
+     just a different tag field name. **New personas/angles = tag a `contentTag` (dimension
+     `blogCategory` or `campaign`) + tag some posts, no code.**
+  3. Static `blogSlugs` list in `content-data.ts` — also matched against posts not yet in Contentful.
+  4. Topped up to 3 with the most recent posts.
+  Every blog post makes structure-function claims and promotes the product, so
+  `blog-posts/[slug]/page.tsx` renders a fixed DSHEA disclaimer under the article — keep it.
+- **FAQ resolution — important gotcha:** `getFaqItems()` fetches Contentful `faqItem` entries and, if
+  **any** exist there (they do — real FAQ content was published earlier), returns *only* the CF list,
+  completely ignoring `content-data.ts`'s static `faqItems` array. **Adding/editing FAQ copy for a
+  landing page currently means publishing matching `faqItem` entries directly via the Contentful
+  Management API** (see any of this repo's `scratchpad/*.js` CMA scripts for the pattern: POST
+  `/entries` with `X-Contentful-Content-Type: faqItem`, then `PUT .../published`), not just editing
+  the static fallback — the static edit is dead code until the CF list is ever emptied.
+  `faqItems[].category` is a **global, flat string key shared by every page** (site FAQ, PDP FAQ, and
+  every `/learn/*` page all read from the same pool, filtered by category). **Each persona's
+  `faqGroups[].key` values must be prefixed uniquely** (e.g. `strategic-athletes` uses
+  `athletes-basics` / `athletes-why` / `athletes-expect` / `athletes-trust`) — reusing a generic key
+  like `product` or `safety` on a new persona page will surface site-wide generic FAQ content instead
+  of (or mixed with) persona-specific questions; reusing another persona's prefix will leak that
+  persona's questions onto the new page.
+- **Gated content — never fabricate:** `showTestimonials` / `showGuarantee` / `showCertification`
+  default `false`; the blocks render only when the flag is true AND the underlying fact/asset exists.
+  No countdown/urgency mechanics.
+- **Analytics:** `landing_page_viewed` / `landing_page_blog_card_click` / `landing_page_comparison_view`
+  / `landing_page_cta_click` (in `FhEventName`, `tracking.ts`) fire generically off `slug`/`campaign` —
+  no per-persona code needed. Clarity fires parallel `learn_${slug}_view` / `learn_hero_cta` /
+  `learn_comparison_cta` / etc. events (`src/lib/clarity.ts`).
+- **Adding a new angle/persona — checklist:**
+  1. Add one object to `educationalLandingPages` in `content-data.ts` with a new unique `slug`. Fill
+     every field on `EducationalLandingPage` — there are no optional/partial pages.
+  2. `problemSystems`: exactly 4, in energy/focus/mood/coordination order (icons are positional, not
+     content-driven).
+  3. `problemIngredients`: exactly 2 per system (8 total), `match` must substring-match a real,
+     *active* ingredient name from the live Contentful `ingredient` content type (query the Delivery
+     API directly to confirm exact names — don't guess).
+  4. `ingredientsTotalCount` / `ingredientsClassificationCounts`: derive from the same live ingredient
+     list (active count + classification breakdown), not the static `content-data.ts` `ingredients`
+     array, which is stale/legacy.
+  5. `comparisonHeading` / `comparisonIntro` / `comparisonCompetitorName` / `comparisonPoints`: written
+     fresh per persona — these used to be hardcoded in `sections.tsx` (a bug fixed 2026-09; don't
+     reintroduce persona-specific copy into the shared component).
+  6. `faqGroups`: unique category-key prefix (see gotcha above); publish matching `faqItem` entries to
+     Contentful via the Management API — the static `faqItems` array alone will not render.
+  7. Create a matching `contentTag` (dimension `campaign` or `blogCategory`) and tag relevant blog
+     posts so the science section has real posts instead of falling back to "most recent 3".
+  8. Route **all** new copy through the `compliance-reviewer` agent before publishing — every angle
+     risks its own disease/performance-claim drift; don't assume the athlete-page fixes generalize.
+  9. Verify: `tsc --noEmit`, `eslint`, `npm run build` (confirms the new slug appears as a static
+     route), then a live browser check at `/learn/<new-slug>` and with a real `?campaign=` +
+     `utm_*` query string to confirm attribution passes through to `/products/flow` unchanged.
+
+---
+
+## Content Editor Guide — where blog/FAQ classification actually lives
+
+Space: `u04owy9lblh5` → https://app.contentful.com/spaces/u04owy9lblh5/entries (needs a Contentful
+login with access to this space; ask whoever administers it for an invite if you don't have one).
+
+**Editable in the Contentful web app, no code needed:**
+- **Blog post topic/persona tagging** — open any `Blog Post` entry: the `Category Tag` field (single
+  reference) is its topic (Science / Lifestyle / Ingredients / Focus), and `Content Tags` (multi-
+  reference) is its persona/benefit tags (Athletes, Entrepreneurs, Hyper Thinkers, Wellness
+  Enthusiasts, General, plus benefit tags like "Sharp Focus & Clarity"). Both are reference-picker
+  fields — click in, search, select. This is what actually drives which posts a `/learn/[slug]` page's
+  science section pulls in (`resolveScienceBlogPosts` in `content.ts`), not the older plain-text
+  `Category`/`Tags` fields still visible on the same entries (those are legacy/display-only carryover
+  and aren't read by the tag-matching resolver).
+- **The tag taxonomy itself** — `Content Tag` entries (`https://app.contentful.com/spaces/u04owy9lblh5/content_types/contentTag/entries`)
+  are the actual tag vocabulary: each has a `dimension` (`persona` / `benefit` / `blogCategory`), a
+  `slug` (what code matches against) and a `label` (what shows in the UI — entries now display by
+  `label` in the entry list; this was previously unset, so every tag entry showed up blank/untitled in
+  the list view, fixed 2026-09). Adding a new persona tag here (e.g. a 6th persona) doesn't do anything
+  by itself — a landing page's `relatedTagSlugs` (in `content-data.ts`, see below) has to reference its
+  `slug`, and posts have to be tagged with it, before anything picks it up.
+- **FAQ question/answer content** — `FAQ Item` entries: `Question`, `Answer`, `Category` (plain text —
+  this is the field that groups questions into tabs) and `Order`. Fully editable in the CMS, including
+  adding a brand-new category value on the fly.
+
+**Code-only, not in Contentful — needs a developer + redeploy:**
+- **Which FAQ categories become a *tab*, and what that tab is labeled** — this is the `faqGroups`
+  array on each page's entry in `educationalLandingPages` (`src/lib/content-data.ts`), e.g.
+  `{ key: 'athletes-basics', label: 'About Flow' }`. Contentful only holds the Q&A content and its flat
+  `category` string; nothing in the CMS defines "these 5 categories should render as these 4 named
+  tabs, in this order" — that structure lives in code. If someone renames a category in Contentful
+  without updating the matching `faqGroups[].key` in code, that tab silently goes empty.
+- **The rest of a `/learn/[slug]` page** — hero copy, the 4 problem systems, ingredient assignments,
+  comparison heading/points, which blog-tag slugs to search — all of it is the
+  `educationalLandingPages` array in `content-data.ts`. The `educationalLandingPage` Contentful content
+  type exists in the codebase's type definitions but has **no live entries** (space is at its 25
+  content-type plan limit), so nothing on this array is CMS-editable today. See "Adding a new
+  angle/persona" above for the full field-by-field checklist.
+
+**In short:** an editor with Contentful access can already rewrite/re-tag/re-categorize every blog post
+and every FAQ question themselves, right now, with no code change. What they can't do without a
+developer is add a new persona page, rename a FAQ tab, or change a page's structural copy (hero,
+problem systems, comparison) — that's TypeScript, not CMS content.
 
 ---
 

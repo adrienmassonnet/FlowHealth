@@ -3,7 +3,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Suspense } from 'react';
 import BlogPostsClient from './BlogPostsClient';
-import { getBlogPosts } from '@/lib/content';
+import { getBlogPosts, getBlogCategories } from '@/lib/content';
 import { getFirstProductHandle } from '@/lib/shopify';
 
 export const metadata: Metadata = {
@@ -16,7 +16,11 @@ export const metadata: Metadata = {
 };
 
 export default async function BlogPostsPage() {
-  const [allPosts, productHandle] = await Promise.all([getBlogPosts(), getFirstProductHandle()]);
+  const [allPosts, productHandle, categories] = await Promise.all([
+    getBlogPosts(),
+    getFirstProductHandle(),
+    getBlogCategories(),
+  ]);
   const featured = allPosts.find((p) => p.featured) ?? allPosts[0];
   const posts = allPosts.filter((p) => p.slug !== featured?.slug);
 
@@ -89,16 +93,19 @@ export default async function BlogPostsPage() {
       </section>
 
       <Suspense>
-        <BlogPostsClient posts={posts.map((p) => ({
-          slug: p.slug,
-          category: p.category,
-          title: p.title,
-          excerpt: p.excerpt,
-          tags: p.tags ?? [],
-          image: p.coverImageUrl,
-          date: p.publishedDate,
-          readTime: p.readTime,
-        }))} />
+        <BlogPostsClient
+          categories={categories}
+          posts={posts.map((p) => ({
+            slug: p.slug,
+            category: p.category,
+            title: p.title,
+            excerpt: p.excerpt,
+            tags: p.tags ?? [],
+            image: p.coverImageUrl,
+            date: p.publishedDate,
+            readTime: p.readTime,
+          }))}
+        />
       </Suspense>
 
       {/* Product cross-link */}

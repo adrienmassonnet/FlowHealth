@@ -155,11 +155,12 @@ export async function getProduct(handle: string): Promise<Product | null> {
   return data.productByHandle;
 }
 
-export async function createCheckout(variantId: string, quantity: number): Promise<string> {
+export async function createCheckout(variantId: string, quantity: number, anonymousId?: string): Promise<string> {
   const mutation = `
-    mutation CreateCart($variantId: ID!, $quantity: Int!) {
+    mutation CreateCart($variantId: ID!, $quantity: Int!, $attributes: [AttributeInput!]) {
       cartCreate(input: {
         lines: [{ merchandiseId: $variantId, quantity: $quantity }]
+        attributes: $attributes
       }) {
         cart {
           checkoutUrl
@@ -168,8 +169,13 @@ export async function createCheckout(variantId: string, quantity: number): Promi
     }
   `;
 
+  // fh_aid rides along as a cart attribute so it round-trips onto the resulting Shopify order
+  // (read back in the orders/paid webhook — see TRACKING_PLAN.md §4) even though checkout
+  // itself happens on Shopify's domain, outside our own tracking.
+  const attributes = anonymousId ? [{ key: 'fh_aid', value: anonymousId }] : [];
+
   const { data, errors } = await shopifyClient().request(mutation, {
-    variables: { variantId, quantity },
+    variables: { variantId, quantity, attributes },
   });
   if (errors) throw new Error(errors.message);
   return data.cartCreate.cart.checkoutUrl;

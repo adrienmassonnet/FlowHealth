@@ -1010,7 +1010,6 @@ html, body {
 /* ═══════════════════════════════════════════════════════════════════
    Flow QR Ritual — Client runtime
    Connects to the real API at /api/ritual/*
-   PostHog analytics included inline (no extra script tag needed)
    ═══════════════════════════════════════════════════════════════════ */
 
 /* ── Config ── */
@@ -1018,16 +1017,26 @@ const API_BASE = window.location.hostname === 'localhost' || window.location.hos
   ? 'http://localhost:3000'
   : 'https://flowhealth.ch';
 
-const POSTHOG_KEY  = 'phc_waDY6xmaeCZGQ69NMgYbjh6oHgaBpkJK6skN5FdTqRGm';
-const POSTHOG_HOST = 'https://eu.i.posthog.com';
+const POSTHOG_KEY = __POSTHOG_KEY__;
+const POSTHOG_HOST = __POSTHOG_HOST__;
 
-/* ── PostHog: anonymous aggregate analytics, no user identification ── */
-!function(t,e){var o,n,p,r;e.__SV||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]);t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}(p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host+"/static/array.js",(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r);var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],u.toString=function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e},u.people.toString=function(){return u.toString(1)+" (stub)"},o="capture identify alias people.set people.set_once set_config register register_once unregister opt_out_capturing has_opted_out_capturing opt_in_capturing reset isFeatureEnabled onFeatureFlags getFeatureFlag getFeatureFlagPayload reloadFeatureFlags group updateEarlyAccessFeatureEnrollment getEarlyAccessFeatures getActiveMatchingSurveys getSurveys getNextSurveyStep onSessionId".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
-posthog.init(POSTHOG_KEY, { api_host: POSTHOG_HOST, person_profiles: 'identified_only' });
+if (POSTHOG_KEY && POSTHOG_HOST) {
+  !function(t,e){var o,n,p,r;e.__SV||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]);t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}(p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host+"/static/array.js",(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r);var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],u.toString=function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e},u.people.toString=function(){return u.toString(1)+" (stub)"},o="capture identify alias people.set people.set_once set_config register register_once unregister opt_out_capturing has_opted_out_capturing opt_in_capturing reset isFeatureEnabled onFeatureFlags getFeatureFlag getFeatureFlagPayload reloadFeatureFlags group updateEarlyAccessFeatureEnrollment getEarlyAccessFeatures getActiveMatchingSurveys getSurveys getNextSurveyStep onSessionId".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
+  posthog.init(POSTHOG_KEY, {
+    api_host: POSTHOG_HOST,
+    person_profiles: 'identified_only',
+    capture_exceptions: true,
+  });
+}
 
-/* ── phCapture: safe wrapper — works whether PostHog loaded or not ── */
 function phCapture(event, props) {
-  try { if (window.posthog && posthog.capture) posthog.capture(event, props || {}); } catch(e) {}
+  if (window.posthog && posthog.capture) posthog.capture(event, props || {});
+}
+
+function phIdentify(profileId, email) {
+  if (profileId && window.posthog && posthog.identify) {
+    posthog.identify(profileId, email ? { email: email } : undefined);
+  }
 }
 
 /* ── Lobby ── */
@@ -1251,6 +1260,8 @@ async function apiPost(path, body) {
     if (ok) {
       // Store the hashed device token the server returned
       localStorage.setItem(DEVICE_TOKEN_KEY, data.device_token);
+      phIdentify(data.profile_id, currentEmail);
+      localStorage.setItem('flow_ritual_profile_id', data.profile_id);
       if (data.state === 'first_time_success') {
         window.go(3);
       } else {
@@ -1443,6 +1454,20 @@ async function hydrateDailyScreen(position) {
         if (pt[0]) pt[0].textContent = parts[0] || '';
         if (pt[1]) pt[1].textContent = parts[1] || '';
       }
+
+      // Per-slide background — #story-bg-0/1/2 already cross-fade based on the active slide
+      // (see showSlide()); each one's .bg child defaults to a hardcoded bg-bubble/bg-wind
+      // class. When Contentful has a custom backgroundImageUrl for a slide, override that
+      // element's background-image inline; otherwise leave the default class-driven image.
+      s.forEach(function(slide, i) {
+        const bgEl = document.querySelector('#story-bg-' + i + ' .bg');
+        if (!bgEl) return;
+        if (slide.backgroundImageUrl) {
+          bgEl.style.backgroundImage = 'url(' + slide.backgroundImageUrl + ')';
+        } else {
+          bgEl.style.backgroundImage = '';
+        }
+      });
     }
   } catch(e) {
     console.warn('[hydrate] failed:', e);
@@ -1484,6 +1509,8 @@ async function hydrateDailyScreen(position) {
       if (ok) {
         currentEmail = pEmail;
         localStorage.setItem(DEVICE_TOKEN_KEY, data.device_token);
+        phIdentify(data.profile_id, currentEmail);
+        localStorage.setItem('flow_ritual_profile_id', data.profile_id);
         phCapture('magic_link_verified', { state: data.state });
         setLobbyStatus('Profile found, opening your ritual…');
         if (data.state === 'first_time_success') {
@@ -1523,8 +1550,10 @@ async function hydrateDailyScreen(position) {
 
   // ── Path C: existing device token (returning user) ──
   const existing = localStorage.getItem(DEVICE_TOKEN_KEY);
+  const profileId = localStorage.getItem('flow_ritual_profile_id');
   const token = getDeviceToken();
   if (existing) {
+    if (profileId) phIdentify(profileId, null);
     setLobbyStatus('Profile found, opening your ritual…');
     try {
       await handleScan();

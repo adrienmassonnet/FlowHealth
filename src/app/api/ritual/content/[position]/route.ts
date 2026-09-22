@@ -46,7 +46,23 @@ export async function GET(
       heading: fields.heading,
       bodyText: fields.bodyText,
       backgroundImageUrl: extractImageUrl(fields.backgroundImage),
+      coverTextStyle: fields.coverTextStyle ?? 'none',
+      coverTextIntensity: fields.coverTextIntensity ?? 'medium',
+      coverTextSize: fields.coverTextSize ?? 100,
       storySlides: extractSlides(fields.storySlides),
+      wrapup: {
+        heading: fields.wrapupHeading ?? 'You showed up.',
+        body: fields.wrapupBody ?? "That's the whole practice. Same time tomorrow.",
+        secondary: fields.wrapupSecondary ?? 'See you tomorrow for your next ritual',
+      },
+      milestone: {
+        heading: fields.milestoneHeading ?? 'You did it.',
+        body: fields.milestoneBody ?? 'Ten mornings. Ten rituals. Your reward is waiting in your inbox.',
+        rewardCode: fields.milestoneRewardCode ?? 'DAILYRITUAL_GIFT',
+        textStyle: fields.milestoneTextStyle ?? 'none',
+        textIntensity: fields.milestoneTextIntensity ?? 'medium',
+        textSize: fields.milestoneTextSize ?? 100,
+      },
     };
 
     return NextResponse.json(day, {
@@ -76,6 +92,9 @@ function extractSlides(field: unknown): unknown[] {
       heading: sf.heading,
       subtext: sf.subtext,
       backgroundImageUrl: extractImageUrl(sf.backgroundImage),
+      textStyle: sf.textStyle ?? 'none',
+      textIntensity: sf.textIntensity ?? 'medium',
+      textSize: sf.textSize ?? 100,
       durationSeconds: sf.durationSeconds ?? 6,
     };
   });

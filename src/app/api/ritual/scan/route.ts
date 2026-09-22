@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { processScan } from '@/lib/ritual/state-machine';
-import { captureServerEvent } from '@/lib/ritual/posthog';
+import { captureServerEvent } from '@/lib/posthog-server';
 import { sendMilestoneReward } from '@/lib/ritual/klaviyo';
 
 export async function POST(req: NextRequest) {

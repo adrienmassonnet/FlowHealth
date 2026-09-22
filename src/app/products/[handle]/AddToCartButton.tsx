@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { trackEvent } from '@/lib/clarity';
 import { ga4AddToCart, ga4BeginCheckout } from '@/lib/ga4';
+import { pushTrackingEvent } from '@/lib/tracking';
 
 interface AddToCartButtonProps {
   variantId: string;
@@ -28,6 +29,9 @@ export default function AddToCartButton({ variantId, productName = 'Flow', price
       const { url } = await res.json();
       trackEvent('product_page_checkout_redirected');
       ga4BeginCheckout(item);
+      // Additive dataLayer push for GTM centralization (ANALYTICS_FRAMEWORK.md §4) —
+      // kept alongside the direct calls above until GTM tags are built and validated.
+      pushTrackingEvent('checkout_redirected', { variant_id: variantId, price, currency: currencyCode });
       window.location.href = url;
     } catch (e) {
       console.error(e);

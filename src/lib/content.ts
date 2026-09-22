@@ -25,6 +25,8 @@ import type {
   ResultsTimelineStepEntry,
   NavigationLinkEntry,
   PageHomeEntry,
+  EducationalLandingPageEntry,
+  ContentTagEntry,
 } from './contentful';
 // HomeostasisNodeEntry and OverstimulationTermEntry are typed as `any` in cfetch calls
 // because the components using them are currently self-contained with internal data.
@@ -43,10 +45,12 @@ import {
   healthBenefits as staticHealthBenefits,
   testimonials as staticTestimonials,
   blogPosts as staticBlogPosts,
+  blogCategories as staticBlogCategories,
   comparisonRows as staticComparisonRows,
   savingsSupplements as staticSavingsSupplements,
   productHighlights as staticProductHighlights,
   takeFlowSteps as staticTakeFlowSteps,
+  educationalLandingPages as staticEducationalLandingPages,
 } from './content-data';
 
 import { PRODUCT_META } from './product-meta';
@@ -65,6 +69,7 @@ export type {
   HealthBenefit,
   Testimonial,
   BlogPost,
+  BlogCategory,
   ComparisonRow,
   SavingsSupplement,
   ProductHighlight,
@@ -162,22 +167,23 @@ const resolveTagId = cache(async (tagSlug: string | undefined): Promise<string |
   return resolveTagIdCached(tagSlug);
 });
 
-// Returns entries of `contentType` linked (via their `tags` field) to the
-// resolved tag, or `fallback` if the tag doesn't resolve or nothing matches.
-// Cached per (contentType, tagSlug) pair and invalidated by that content
-// type's own revalidateTag — same function for every caller, no per-tag or
-// per-content-type branching.
+// Returns entries of `contentType` linked (via their `tagField` reference
+// field, default `tags`) to the resolved tag, or `fallback` if the tag doesn't
+// resolve or nothing matches. Cached per (contentType, tagField, tagSlug) and
+// invalidated by that content type's own revalidateTag — same function for
+// every caller, no per-tag or per-content-type branching.
 async function getEntriesForTag<T>(
   contentType: string,
   tagSlug: string | undefined,
   fallback: T[],
   options: Record<string, unknown> = {},
+  tagField = 'tags',
 ): Promise<T[]> {
   const tagId = await resolveTagId(tagSlug);
   if (!tagId) return fallback;
   const fetchTagged = unstable_cache(
-    () => cfetch<T>(contentType, { 'fields.tags.sys.id[in]': tagId, include: 2, ...options }),
-    [contentType, tagSlug ?? 'default'],
+    () => cfetch<T>(contentType, { [`fields.${tagField}.sys.id[in]`]: tagId, include: 2, ...options }),
+    [contentType, tagField, tagSlug ?? 'default'],
     { tags: [`contentful:${contentType}`] },
   );
   const items = await fetchTagged();
@@ -463,9 +469,34 @@ export async function getTestimonials() {
 export async function getBlogPosts() {
   const items = await cfetch<BlogPostEntry>('blogPost', {
     order: ['-fields.publishedDate'],
+    include: 2,
   });
   if (!items?.length) return staticBlogPosts;
   return items.map(mapBlogPost);
+}
+
+// ─── Blog categories ──────────────────────────────────────────────────────────
+// Editor-managed taxonomy for the blog index filter pills: contentTag entries
+// with dimension 'blogCategory'. Add/rename/reorder from Contentful — no
+// code change needed, same pattern as persona/benefit tags.
+
+const fetchBlogCategoryTags = unstable_cache(
+  () =>
+    cfetch<ContentTagEntry>('contentTag', {
+      'fields.dimension': 'blogCategory',
+      'fields.status': 'active',
+    }),
+  ['contentTag', 'blogCategory'],
+  { tags: ['contentful:contentTag'] },
+);
+
+export async function getBlogCategories() {
+  const items = await fetchBlogCategoryTags();
+  if (!items?.length) return staticBlogCategories;
+  return items.map((e) => ({
+    key:   String(e.fields.slug ?? ''),
+    label: String(e.fields.label ?? ''),
+  }));
 }
 
 export async function getBlogPost(slug: string) {
@@ -473,6 +504,7 @@ export async function getBlogPost(slug: string) {
     const res = await contentfulClient.getEntries<any>({
       content_type: 'blogPost',
       'fields.slug': slug,
+      include: 2,
       limit: 1,
     });
     const entry = res.items[0] as BlogPostEntry | undefined;
@@ -484,12 +516,16 @@ export async function getBlogPost(slug: string) {
 }
 
 function mapBlogPost(e: BlogPostEntry) {
+  // categoryTag (managed in Contentful via contentTag, dimension 'blogCategory') wins
+  // when linked; the free-text `category` field is the pre-migration fallback.
+  const categoryTagSlug = (e.fields.categoryTag as unknown as { fields?: Record<string, unknown> } | undefined)
+    ?.fields?.slug;
   return {
     title:         String(e.fields.title ?? ''),
     slug:          String(e.fields.slug ?? ''),
     excerpt:       String(e.fields.excerpt ?? ''),
     coverImageUrl: String(e.fields.coverImageUrl ?? ''),
-    category:      String(e.fields.category ?? ''),
+    category:      String(categoryTagSlug ?? e.fields.category ?? ''),
     tags:          Array.isArray(e.fields.tags) ? (e.fields.tags as string[]) : [],
     publishedDate: String(e.fields.publishedDate ?? ''),
     readTime:      String(e.fields.readTime ?? ''),
@@ -700,6 +736,366 @@ export async function getOverstimulationTerms() {
   const items = await cfetch<any>('overstimulationTerm', { order: ['fields.order'] });
   if (!items?.length) return STATIC_OVERSTIMULATION_TERMS;
   return items.map((e: any) => String(e.fields.term ?? ''));
+}
+
+// ─── Educational (top-of-funnel) landing pages ───────────────────────────────
+// /learn/[slug] archetype. Resolves one educationalLandingPage entry by slug,
+// mapping linked references (ingredients, blog posts, comparison rows, FAQ
+// items) into the shapes the section components already consume, and falling
+// back to the shared getters / content-data.ts when a reference list is empty.
+
+export interface ResolvedEducationalLandingPage {
+  slug: string;
+  seoTitle: string;
+  seoDescription: string;
+  hero: {
+    eyebrow: string;
+    headline: string;
+    subheadline: string;
+    ctaLabel: string;
+    imageUrl: string;
+    imageAlt: string;
+    reassurances: string[];
+  };
+  // Reassurance labels shown under the hero CTA — replaces star-rating social
+  // proof we don't have. Titles + a short factual detail line each.
+  trust: { title: string; detail: string }[];
+  problem: {
+    heading: string;
+    intro: string;
+    systems: { label: string; importance: string; consequence: string }[];
+    closing: string;
+    ingredientsEyebrow: string;
+    ingredientsHeading: string;
+    ingredientsIntro: string;
+    ingredients: { name: string; description: string; imageUrl: string; system: string; classification: string }[];
+    ingredientsTotalCount: number;
+    ingredientsClassificationCounts: { classification: string; count: number }[];
+  };
+  science: { heading: string; posts: BlogPostShape[] };
+  comparison: {
+    heading: string;
+    intro: string;
+    mode: 'category' | 'named';
+    competitorName: string;
+    points: { flow: string; alternative: string }[];
+  };
+  faq: { heading: string; groups: { key: string; label: string }[]; items: FaqItemShape[] };
+  show: { testimonials: boolean; guarantee: boolean; certification: boolean };
+  disclaimer: string;
+}
+
+type BlogPostShape = Awaited<ReturnType<typeof getBlogPosts>>[number];
+type FaqItemShape = Awaited<ReturnType<typeof getFaqItems>>[number];
+
+const DSHEA_DISCLAIMER =
+  'These statements have not been evaluated by the Food and Drug Administration. This product is not intended to diagnose, treat, cure, or prevent any disease.';
+
+// Reassurance / trust labels built from live product-meta so they stay accurate.
+function buildComfortElements(meta: Awaited<ReturnType<typeof getProductMeta>>) {
+  return {
+    reassurances: [
+      `${meta.activeIngredients} clinically-dosed active ingredients`,
+      'No caffeine, no added sugar, no fillers',
+      'Formulated in Switzerland',
+    ],
+    trust: [
+      {
+        title: 'Quality assurance',
+        detail: `${meta.activeIngredients} actives at clinically-studied doses, made in Switzerland`,
+      },
+      {
+        title: 'Fast shipping',
+        detail: `Dispatched in 1–2 days · free over CHF ${meta.freeShippingThresholdCHF}`,
+      },
+      {
+        title: 'Easy returns',
+        detail: `${meta.returnDays}-day returns, no questions asked`,
+      },
+    ],
+  };
+}
+
+export async function getEducationalLandingPageSlugs(): Promise<string[]> {
+  const items = await cfetch<EducationalLandingPageEntry>('educationalLandingPage', {
+    select: ['fields.slug'],
+  });
+  const cf = (items ?? []).map((e) => String(e.fields.slug ?? '')).filter(Boolean);
+  const fallback = staticEducationalLandingPages.map((p) => p.slug);
+  return Array.from(new Set([...cf, ...fallback]));
+}
+
+// Blog posts for the "science" section, in priority order:
+//   1. hand-picked `explicit` references (kept as ordered)
+//   2. posts whose `contentTags` link to the page slug, then each relatedTagSlug
+//   3. the static `blogSlugs` list matched against published posts
+//   4. the 3 most recent posts
+async function resolveScienceBlogPosts(args: {
+  explicit: BlogPostShape[];
+  tagSlugs: string[];
+  staticSlugs: string[];
+}): Promise<BlogPostShape[]> {
+  const { explicit, tagSlugs, staticSlugs } = args;
+  if (explicit.length) return explicit.slice(0, 3);
+
+  const seen = new Set<string>();
+  const tagged: BlogPostShape[] = [];
+  for (const ts of tagSlugs) {
+    if (!ts) continue;
+    const entries = await getEntriesForTag<BlogPostEntry>(
+      'blogPost',
+      ts,
+      [],
+      { order: ['-fields.publishedDate'] },
+      'contentTags',
+    );
+    for (const e of entries) {
+      const p = mapBlogPost(e);
+      if (p.slug && !seen.has(p.slug)) {
+        seen.add(p.slug);
+        tagged.push(p);
+      }
+    }
+    if (tagged.length >= 3) break;
+  }
+  if (tagged.length) return tagged.slice(0, 3);
+
+  // Static list first, then top up to 3 with the most recent posts.
+  // Pool = published (Contentful) posts + any content-data.ts posts not yet
+  // ported to Contentful, so newly drafted articles surface here before they
+  // exist in the CMS. Contentful wins on slug collision.
+  const live = await getBlogPosts();
+  const liveSlugs = new Set(live.map((p) => p.slug));
+  const all = [...live, ...staticBlogPosts.filter((p) => !liveSlugs.has(p.slug))];
+  const picked = staticSlugs
+    .map((s) => all.find((p) => p.slug === s))
+    .filter((p): p is BlogPostShape => Boolean(p));
+  const used = new Set(picked.map((p) => p.slug));
+  for (const p of all) {
+    if (picked.length >= 3) break;
+    if (!used.has(p.slug)) {
+      used.add(p.slug);
+      picked.push(p);
+    }
+  }
+  return picked.slice(0, 3);
+}
+
+async function resolveFromStatic(
+  slug: string,
+  campaignSlug: string,
+): Promise<ResolvedEducationalLandingPage | null> {
+  const s = staticEducationalLandingPages.find((p) => p.slug === slug);
+  if (!s) return null;
+
+  const [allIngredients, faqItems, meta, sciencePosts] = await Promise.all([
+    getIngredients(),
+    getFaqItems(),
+    getProductMeta(),
+    resolveScienceBlogPosts({
+      explicit: [],
+      tagSlugs: [campaignSlug, ...s.relatedTagSlugs],
+      staticSlugs: s.blogSlugs,
+    }),
+  ]);
+
+  const { reassurances, trust } = buildComfortElements(meta);
+
+  const problemIngredients = s.problemIngredients
+    .map((entry) => {
+      const ing = allIngredients.find((i) => i.name.toLowerCase().includes(entry.match.toLowerCase()));
+      return ing
+        ? {
+            name: ing.name,
+            description: entry.impact,
+            imageUrl: ing.imageUrl ?? '',
+            system: entry.system,
+            classification: entry.classification,
+          }
+        : null;
+    })
+    .filter((i): i is NonNullable<typeof i> => Boolean(i));
+
+  const groupKeys = new Set(s.faqGroups.map((g) => g.key));
+  const faqForGroups = faqItems.filter((f) => groupKeys.has(f.category));
+  const faqGroups = faqForGroups.length ? s.faqGroups : [{ key: 'general', label: 'General' }];
+  const faqResolvedItems = faqForGroups.length
+    ? faqForGroups
+    : faqItems.slice(0, 6).map((f) => ({ ...f, category: 'general' }));
+
+  return {
+    slug: s.slug,
+    seoTitle: s.seoTitle,
+    seoDescription: s.seoDescription,
+    hero: {
+      eyebrow: s.heroEyebrow,
+      headline: s.heroHeadline,
+      subheadline: s.heroSubheadline,
+      ctaLabel: s.heroCtaLabel,
+      imageUrl: s.heroImageUrl,
+      imageAlt: s.heroImageAlt,
+      reassurances,
+    },
+    trust,
+    problem: {
+      heading: s.problemHeading,
+      intro: s.problemIntro,
+      systems: s.problemSystems,
+      closing: s.problemClosing,
+      ingredientsEyebrow: s.problemIngredientsEyebrow,
+      ingredientsHeading: s.problemIngredientsHeading,
+      ingredientsIntro: s.problemIngredientsIntro,
+      ingredients: problemIngredients,
+      ingredientsTotalCount: s.ingredientsTotalCount,
+      ingredientsClassificationCounts: s.ingredientsClassificationCounts,
+    },
+    science: { heading: s.scienceHeading, posts: sciencePosts },
+    comparison: {
+      heading: s.comparisonHeading,
+      intro: s.comparisonIntro,
+      mode: s.comparisonMode,
+      competitorName: s.comparisonCompetitorName,
+      points: s.comparisonPoints.map((p) => ({
+        flow: p.flow.replace('{calories_kcal}', String(meta.caloriesKcal)),
+        alternative: p.alternative,
+      })),
+    },
+    faq: { heading: s.faqHeading, groups: faqGroups, items: faqResolvedItems },
+    show: { testimonials: s.showTestimonials, guarantee: s.showGuarantee, certification: s.showCertification },
+    disclaimer: s.disclaimer || DSHEA_DISCLAIMER,
+  };
+}
+
+async function resolveEducationalLandingPageUncached(
+  slug: string,
+  campaignSlug: string,
+): Promise<ResolvedEducationalLandingPage | null> {
+  let entry: EducationalLandingPageEntry | null = null;
+  try {
+    const res = await contentfulClient.getEntries<any>({
+      content_type: 'educationalLandingPage',
+      'fields.slug': slug,
+      include: 2,
+      limit: 1,
+    });
+    entry = (res.items[0] as EducationalLandingPageEntry) ?? null;
+  } catch {
+    entry = null;
+  }
+
+  if (!entry) return resolveFromStatic(slug, campaignSlug);
+
+  const f = entry.fields as Record<string, unknown>;
+  const staticDefaults = await resolveFromStatic(slug, campaignSlug);
+  const staticEntry = staticEducationalLandingPages.find((p) => p.slug === slug);
+
+  type LinkedEntry = { fields?: Record<string, unknown> };
+  const asLinked = (v: unknown): LinkedEntry[] =>
+    Array.isArray(v) ? (v as LinkedEntry[]).filter((e) => e && typeof e === 'object' && e.fields) : [];
+
+  const problemIngredients = asLinked(f.problemIngredients)
+    .map((i) => ({
+      name: String(i.fields?.name ?? ''),
+      description: String(i.fields?.description ?? ''),
+      imageUrl: assetUrl(i.fields?.image as Parameters<typeof assetUrl>[0]),
+      system: '',
+      classification: '',
+    }))
+    .filter((i) => i.name);
+
+  const explicitPosts = asLinked(f.blogPosts)
+    .map((p) => mapBlogPost(p as unknown as BlogPostEntry))
+    .filter((p): p is BlogPostShape => Boolean(p.slug));
+  const relatedTagSlugs = Array.isArray(f.relatedTagSlugs)
+    ? (f.relatedTagSlugs as string[])
+    : (staticEntry?.relatedTagSlugs ?? []);
+  const sciencePosts = await resolveScienceBlogPosts({
+    explicit: explicitPosts,
+    tagSlugs: [campaignSlug, ...relatedTagSlugs],
+    staticSlugs: staticEntry?.blogSlugs ?? [],
+  });
+
+
+  const faqItems: FaqItemShape[] = asLinked(f.faqItems)
+    .map((e) => ({
+      question: String(e.fields?.question ?? ''),
+      answer: richTextToPlain(e.fields?.answer),
+      category: String(e.fields?.category ?? ''),
+      order: Number(e.fields?.order ?? 0),
+    }))
+    .filter((q) => q.question);
+
+  const mode: 'named' | 'category' = String(f.comparisonMode ?? '') === 'named' ? 'named' : 'category';
+  const { reassurances, trust } = buildComfortElements(await getProductMeta());
+  const heroImageUrl =
+    assetUrl(f.heroImage as Parameters<typeof assetUrl>[0]) || staticDefaults?.hero.imageUrl || '';
+
+  return {
+    slug,
+    seoTitle: String(f.seoTitle ?? staticDefaults?.seoTitle ?? f.heroHeadline ?? ''),
+    seoDescription: String(f.seoDescription ?? staticDefaults?.seoDescription ?? ''),
+    hero: {
+      eyebrow: String(f.heroEyebrow ?? staticDefaults?.hero.eyebrow ?? ''),
+      headline: String(f.heroHeadline ?? staticDefaults?.hero.headline ?? ''),
+      subheadline: String(f.heroSubheadline ?? staticDefaults?.hero.subheadline ?? ''),
+      ctaLabel: String(f.heroCtaLabel ?? staticDefaults?.hero.ctaLabel ?? 'Get Flow'),
+      imageUrl: heroImageUrl,
+      imageAlt: String(f.heroImageAlt ?? staticDefaults?.hero.imageAlt ?? ''),
+      reassurances,
+    },
+    trust,
+    problem: {
+      heading: String(f.problemHeading ?? staticDefaults?.problem.heading ?? 'The problem, named'),
+      intro: String(f.problemIntro ?? staticDefaults?.problem.intro ?? ''),
+      systems: staticDefaults?.problem.systems ?? [],
+      closing: String(f.problemClosing ?? staticDefaults?.problem.closing ?? ''),
+      ingredientsEyebrow: String(f.problemIngredientsEyebrow ?? staticDefaults?.problem.ingredientsEyebrow ?? 'Key ingredients'),
+      ingredientsHeading: String(f.problemIngredientsHeading ?? staticDefaults?.problem.ingredientsHeading ?? 'Ingredients'),
+      ingredientsIntro: String(f.problemIngredientsIntro ?? staticDefaults?.problem.ingredientsIntro ?? ''),
+      ingredients: problemIngredients.length ? problemIngredients : (staticDefaults?.problem.ingredients ?? []),
+      ingredientsTotalCount: Number(staticDefaults?.problem.ingredientsTotalCount ?? 0),
+      ingredientsClassificationCounts: staticDefaults?.problem.ingredientsClassificationCounts ?? [],
+    },
+    science: {
+      heading: String(f.scienceHeading ?? staticDefaults?.science.heading ?? 'The science, in your own time'),
+      posts: sciencePosts,
+    },
+    comparison: {
+      heading: String(f.comparisonHeading ?? staticDefaults?.comparison.heading ?? 'Flow at a glance'),
+      intro: String(f.comparisonIntro ?? staticDefaults?.comparison.intro ?? ''),
+      mode,
+      competitorName: String(
+        f.comparisonCompetitorName ?? staticDefaults?.comparison.competitorName ?? 'Typical stimulant pre-workout',
+      ),
+      points: staticDefaults?.comparison.points ?? [],
+    },
+    faq: {
+      heading: String(f.faqHeading ?? staticDefaults?.faq.heading ?? 'FAQ'),
+      groups: staticDefaults?.faq.groups ?? [{ key: 'general', label: 'General' }],
+      items: faqItems.length ? faqItems : (staticDefaults?.faq.items ?? []),
+    },
+    show: {
+      testimonials: Boolean(f.showTestimonials ?? false),
+      guarantee: Boolean(f.showGuarantee ?? false),
+      certification: Boolean(f.showCertification ?? false),
+    },
+    disclaimer: staticDefaults?.disclaimer ?? DSHEA_DISCLAIMER,
+  };
+}
+
+const resolveEducationalLandingPageCached = unstable_cache(
+  resolveEducationalLandingPageUncached,
+  ['educationalLandingPage-by-slug'],
+  // blogPost / contentTag tags cover the tag-driven "science" section; the
+  // page's own content type covers everything else.
+  { tags: ['contentful:educationalLandingPage', 'contentful:blogPost', 'contentful:contentTag'] },
+);
+
+export async function getEducationalLandingPage(
+  slug: string,
+  campaignSlug?: string,
+): Promise<ResolvedEducationalLandingPage | null> {
+  return resolveEducationalLandingPageCached(slug, campaignSlug || slug);
 }
 
 // ─── Rich text → plain text (for FAQ answers in backwards-compat mode) ────────

@@ -3,6 +3,7 @@ import { Outfit } from "next/font/google";
 import Link from "next/link";
 import "./globals.css";
 import Header from "@/app/components/Header";
+import ChromeVisibility from "@/app/components/ChromeVisibility";
 import ScrollManager from "@/app/components/ScrollManager";
 import TrackedLink from "@/app/components/TrackedLink";
 import { getFirstProductHandle } from "@/lib/shopify";
@@ -129,7 +130,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-N3CRPDLV" height="0" width="0" style={{display:'none',visibility:'hidden'}}></iframe></noscript>
         <noscript><img height="1" width="1" style={{display:'none'}} src="https://www.facebook.com/tr?id=1449181289756992&ev=PageView&noscript=1" /></noscript>
         <ScrollManager />
-        <Header productHandle={productHandle} />
+        <ChromeVisibility>
+          <Header productHandle={productHandle} />
+        </ChromeVisibility>
         {children}
         <footer className="footer-gradient text-white/50 mt-12">
           <div className="flow-container py-16 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-10 lg:gap-16">

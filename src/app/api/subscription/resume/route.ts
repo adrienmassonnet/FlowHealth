@@ -1,6 +1,7 @@
 import { resumeSubscription, getSubscriptionByEmail } from '@/lib/shopify-subscriptions';
 import { trackKlaviyoEvent } from '@/lib/klaviyo';
 import { verifySessionToken, toClientSubscription } from '@/lib/subscription-auth';
+import { captureServerEvent } from '@/lib/posthog-server';
 
 export async function POST(req: Request) {
   try {
@@ -18,6 +19,8 @@ export async function POST(req: Request) {
       product_title: subscription.lines.edges[0]?.node.productTitle,
       next_billing_date: subscription.nextBillingDate,
     });
+
+    await captureServerEvent(current.id, 'subscription_resumed');
 
     return Response.json({ subscription: toClientSubscription(subscription) });
   } catch {

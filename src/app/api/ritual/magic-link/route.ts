@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/ritual/supabase';
-import { captureServerEvent } from '@/lib/ritual/posthog';
+import { captureServerEvent } from '@/lib/posthog-server';
 import { createHmac } from 'crypto';
 
 // Verify email + order_id combo, bind device token, return hashed token.
@@ -20,13 +20,13 @@ export async function POST(req: NextRequest) {
     const profile = await db.profiles.findByEmail(email);
 
     if (!profile) {
-      await captureServerEvent(email, 'magic_link_fail', { reason: 'profile_not_found' });
+      await captureServerEvent(rawDeviceToken, 'magic_link_fail', { reason: 'profile_not_found' });
       return NextResponse.json({ error: 'not_found' }, { status: 404 });
     }
 
     // Verify order ID matches what we stored from Shopify at registration
     if (profile.shopify_order_id !== orderId) {
-      await captureServerEvent(email, 'magic_link_fail', { reason: 'order_mismatch' });
+      await captureServerEvent(profile.id, 'magic_link_fail', { reason: 'order_mismatch' });
       return NextResponse.json({ error: 'invalid_order' }, { status: 403 });
     }
 
@@ -49,6 +49,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: true,
       device_token: hashedToken,
+      profile_id: profile.id,
       state: profile.sequence_position === 0 ? 'first_time_success' : 'returning',
       sequence_position: profile.sequence_position,
     });

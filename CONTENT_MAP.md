@@ -5,6 +5,8 @@
 > **Sources:** `Hardcoded` = in `.tsx` file · `content-data.ts` = static fallback in `src/lib/content-data.ts` · `Shopify` = Storefront API
 >
 > **Note (2026-07):** This map predates the Contentful migration (2026-06-26). Any row still labeled `Sheets` is stale — Google Sheets was removed (`sheets.ts` deleted, dead code) and replaced by Contentful as the live CMS, with `content-data.ts` as fallback. Individual row labels have not yet been corrected; verify against `src/lib/content.ts` before relying on a specific row's `Source` value. See `CLAUDE.md` → "Content Layer — Contentful" for the current architecture.
+>
+> **Ingredient evidence (support, not a gate):** `~/Library/Mobile Documents/com~apple~CloudDocs/Flow/Ingredient_Evidence/` is the per-ingredient scientific evidence database (peer-reviewed papers, Track A = strongest/branded human evidence for the exact ingredient used in Flow, Track B = broader/mechanistic literature). Covers all 13 active Flow ingredients as of 2026-08-08 (Zynamite/Mangifera, Magnesium, Saffron/Saffr'Active, Lion's Mane, TMG/Betaine, Zinc, Vitamin Bs, Iron, Inulin, Sodium, Vitamin D, Panax Ginseng, Rooibos) — see that folder's `00_Master_Index.md` for per-ingredient status. Use it to ground specific/mechanistic claims — a named study result, a named mechanism, a specific outcome ("clinically shown to...") — in Track A papers rather than general knowledge. It is not meant to constrain promotional or evocative copy: brand voice, emotional benefit language, and desire-building phrasing (per KORR_Brand_Bible_v5) don't need a citation and should keep their leniency. Reserve the `compliance-reviewer` agent and this evidence base for claims specific enough to be a factual assertion, not for tone or persuasive framing.
 
 ---
 

@@ -28,6 +28,8 @@ const KNOWN_CONTENT_TYPE_TAGS = [
   'takeFlowStep',
   'productMeta',
   'contentTag',
+  'educationalLandingPage',
+  'blogPost',
 ].map((type) => `contentful:${type}`);
 
 export async function POST(req: NextRequest) {

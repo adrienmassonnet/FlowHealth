@@ -165,6 +165,15 @@ export interface BlogPostFields extends BaseFields {
   coverImage?: Asset;
   category?: string;
   tags?: string[];
+  // Reference links to `contentTag` entries (persona / benefit / campaign
+  // dimensions). Drives tag-based surfacing on landing pages via
+  // getEntriesForTag('blogPost', slug, [], {}, 'contentTags'). Separate from
+  // the free-text `tags` string array above, which only feeds blog-index
+  // category filtering.
+  contentTags?: Entry<ContentTagSkeleton>[];
+  // Editor-managed category (contentTag, dimension 'blogCategory') — replaces the
+  // free-text `category` above going forward; both are read for backward compat.
+  categoryTag?: Entry<ContentTagSkeleton>;
   publishedDate?: string;
   readTime?: string;
   featured?: boolean;
@@ -317,6 +326,45 @@ export interface LegalPageFields extends BaseFields {
   seoDescription?: string;
 }
 
+// Educational (top-of-funnel) landing page — an angle-matched page archetype
+// layered on the same ?campaign=/slug tag-resolution system as the PDP.
+// One entry per ad angle (e.g. slug "strategic-athletes").
+export interface EducationalLandingPageFields extends BaseFields {
+  internalTitle: string;
+  slug: string;
+  seoTitle?: string;
+  seoDescription?: string;
+  heroEyebrow?: string;
+  heroHeadline: string;
+  heroSubheadline?: string;
+  heroCtaLabel?: string;
+  heroImage?: Asset;
+  heroImageAlt?: string;
+  problemHeading?: string;
+  problemIngredientsEyebrow?: string;
+  // Long text; rendered as paragraphs split on blank lines (no rich-text dep).
+  problemBody?: string;
+  problemIngredients?: Entry<IngredientSkeleton>[];
+  scienceHeading?: string;
+  // Hand-picked, ordered blog posts for the "science" section. Takes priority
+  // over tag-based resolution.
+  blogPosts?: Entry<BlogPostSkeleton>[];
+  // contentTag slugs to pull blog posts from when `blogPosts` is empty — the
+  // page's own slug is always tried first, these broaden the match (e.g.
+  // 'athletes', 'sharp-focus-clarity').
+  relatedTagSlugs?: string[];
+  // 'category' (generic comparator) | 'named' (specific competitor)
+  comparisonMode?: string;
+  comparisonCompetitorName?: string;
+  comparisonRows?: Entry<ComparisonRowSkeleton>[];
+  faqHeading?: string;
+  faqItems?: Entry<FaqItemSkeleton>[];
+  // Objection blocks — hidden until the underlying fact/asset exists.
+  showTestimonials?: boolean;
+  showGuarantee?: boolean;
+  showCertification?: boolean;
+}
+
 // ─── Skeleton types (used for Entry generic parameter) ────────────────────────
 
 export type BrandSettingsSkeleton    = EntrySkeletonType<BrandSettingsFields,    'brandSettings'>;
@@ -345,6 +393,7 @@ export type PageHomeSkeleton         = EntrySkeletonType<PageHomeFields,        
 export type PageProductDetailSkeleton = EntrySkeletonType<PageProductDetailFields, 'pageProductDetail'>;
 export type PageOurProductSkeleton   = EntrySkeletonType<PageOurProductFields,   'pageOurProduct'>;
 export type LegalPageSkeleton        = EntrySkeletonType<LegalPageFields,        'legalPage'>;
+export type EducationalLandingPageSkeleton = EntrySkeletonType<EducationalLandingPageFields, 'educationalLandingPage'>;
 
 // ─── Entry type aliases ───────────────────────────────────────────────────────
 
@@ -374,3 +423,4 @@ export type PageHomeEntry         = Entry<PageHomeSkeleton>;
 export type PageProductDetailEntry = Entry<PageProductDetailSkeleton>;
 export type PageOurProductEntry   = Entry<PageOurProductSkeleton>;
 export type LegalPageEntry        = Entry<LegalPageSkeleton>;
+export type EducationalLandingPageEntry = Entry<EducationalLandingPageSkeleton>;

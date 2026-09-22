@@ -5,14 +5,6 @@ import { useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 
-const categories = [
-  { key: 'all', label: 'All blogs' },
-  { key: 'focus', label: 'Focus' },
-  { key: 'ingredients', label: 'Ingredients' },
-  { key: 'lifestyle', label: 'Lifestyle' },
-  { key: 'science', label: 'Science' },
-];
-
 type Post = {
   slug: string;
   category: string;
@@ -24,7 +16,17 @@ type Post = {
   readTime: string;
 };
 
-export default function BlogPostsClient({ posts }: { posts: Post[] }) {
+// Category pills are editor-managed in Contentful (contentTag, dimension
+// 'blogCategory') via getBlogCategories() — passed in as a prop rather than
+// hardcoded here, so a new category needs no code change.
+export default function BlogPostsClient({
+  posts,
+  categories: categoryList,
+}: {
+  posts: Post[];
+  categories: { key: string; label: string }[];
+}) {
+  const categories = [{ key: 'all', label: 'All blogs' }, ...categoryList];
   const searchParams = useSearchParams();
   const validKeys = categories.map((c) => c.key);
   const paramCategory = searchParams.get('category') ?? 'all';

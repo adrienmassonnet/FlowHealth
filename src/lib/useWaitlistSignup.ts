@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { trackEvent } from '@/lib/clarity';
 import { ga4SignUp } from '@/lib/ga4';
 import { pixelLead } from '@/lib/pixel';
+import { pushTrackingEvent } from '@/lib/tracking';
 
 type Status = 'idle' | 'loading' | 'success' | 'error';
 
@@ -35,6 +36,10 @@ export function useWaitlistSignup({ source, clarityEvent, clarityEventSuccess }:
       trackEvent(clarityEventSuccess);
       ga4SignUp(source);
       pixelLead({ content_name: source });
+      // Additive dataLayer push for GTM centralization (ANALYTICS_FRAMEWORK.md §4) —
+      // mirrors the server-side capture in /api/prelaunch; kept alongside the
+      // direct calls above until GTM tags are built and validated.
+      pushTrackingEvent('prelaunch_waitlist_joined', { source });
     } catch {
       setStatus('error');
     }

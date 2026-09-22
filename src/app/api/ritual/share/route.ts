@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/ritual/supabase';
+import { captureServerEvent } from '@/lib/posthog-server';
 
 // Returns (or generates) the referral code for the requesting device token.
 // Called by the ritual Share button before opening the native share sheet.
@@ -20,6 +21,10 @@ export async function POST(req: NextRequest) {
 
     const referralCode = await db.profiles.ensureReferralCode(profile.id);
     const shareUrl = `${process.env.NEXT_PUBLIC_SITE_URL ?? 'https://flowhealth.ch'}/share/${referralCode}?day=${dayPosition}`;
+
+    await captureServerEvent(profile.id, 'ritual_share_link_created', {
+      day_position: dayPosition,
+    });
 
     return NextResponse.json({ referral_code: referralCode, share_url: shareUrl });
   } catch (err) {

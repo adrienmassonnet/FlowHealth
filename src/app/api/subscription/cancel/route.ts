@@ -1,6 +1,7 @@
 import { cancelSubscription, getSubscriptionByEmail } from '@/lib/shopify-subscriptions';
 import { trackKlaviyoEvent } from '@/lib/klaviyo';
 import { verifySessionToken, toClientSubscription } from '@/lib/subscription-auth';
+import { captureServerEvent } from '@/lib/posthog-server';
 
 export async function POST(req: Request) {
   try {
@@ -18,6 +19,10 @@ export async function POST(req: Request) {
     await trackKlaviyoEvent(email, 'Subscription Cancelled', {
       subscription_id: current.id,
       product_title: subscription.lines.edges[0]?.node.productTitle,
+      cancellation_reason: reason,
+    });
+
+    await captureServerEvent(current.id, 'subscription_cancelled', {
       cancellation_reason: reason,
     });
 

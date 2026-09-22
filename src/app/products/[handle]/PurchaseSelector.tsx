@@ -4,6 +4,7 @@ import { useState, useRef } from 'react';
 import { trackEvent } from '@/lib/clarity';
 import { pixelInitiateCheckout } from '@/lib/pixel';
 import { ga4BeginCheckout } from '@/lib/ga4';
+import { pushTrackingEvent } from '@/lib/tracking';
 import PreLaunchModal from '@/app/components/PreLaunchModal';
 
 interface PurchaseSelectorProps {
@@ -30,6 +31,10 @@ export default function PurchaseSelector({ variantId, price, currencyCode, disco
     trackEvent(isSubscribe ? 'product_page_buy_subscribe' : 'product_page_buy_once');
     pixelInitiateCheckout({ value: parseFloat(displayPrice), currency: currencyCode });
     ga4BeginCheckout({ item_id: variantId, item_name: 'Flow', price: parseFloat(displayPrice), currency: currencyCode, item_brand: 'Flow Health', item_category: 'Supplement' });
+    // Note: this opens the waitlist modal, not real checkout — `checkout_started`
+    // is reserved in TRACKING_PLAN.md §9 for when real checkout ships, so it's
+    // deliberately not pushed here. The named funnel step this click leads to
+    // (`prelaunch_waitlist_joined`) is pushed on actual modal submit instead.
     setModalOpen(true);
   }
 
@@ -39,7 +44,7 @@ export default function PurchaseSelector({ variantId, price, currencyCode, disco
     <div className="space-y-3">
       {/* Subscribe card */}
       <button
-        onClick={() => { setSelected('subscribe'); trackEvent('product_page_select_subscribe'); }}
+        onClick={() => { setSelected('subscribe'); trackEvent('product_page_select_subscribe'); pushTrackingEvent('purchase_option_selected', { variant_id: variantId, option: 'subscribe' }); }}
         className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl border-2 transition-all duration-300 group ${
           isSubscribe
             ? 'card-selected'
@@ -71,7 +76,7 @@ export default function PurchaseSelector({ variantId, price, currencyCode, disco
 
       {/* One-time purchase — row button */}
       <button
-        onClick={() => { setSelected('once'); trackEvent('product_page_select_one_time'); }}
+        onClick={() => { setSelected('once'); trackEvent('product_page_select_one_time'); pushTrackingEvent('purchase_option_selected', { variant_id: variantId, option: 'once' }); }}
         className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl border-2 transition-all duration-200 group ${
           isOnce
             ? 'border-ink bg-ink/5'
