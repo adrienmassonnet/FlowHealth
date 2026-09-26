@@ -14,6 +14,8 @@ import type {
   FeatureCardEntry,
   TeamMemberEntry,
   TestimonialEntry,
+  ReviewsSummaryEntry,
+  UGCPostEntry,
   FaqItemEntry,
   BlogPostEntry,
   MilestoneEntry,
@@ -44,6 +46,8 @@ import {
   resultsTimelineSteps as staticTimelineSteps,
   healthBenefits as staticHealthBenefits,
   testimonials as staticTestimonials,
+  reviewsSummary as staticReviewsSummary,
+  ugcPosts as staticUgcPosts,
   blogPosts as staticBlogPosts,
   blogCategories as staticBlogCategories,
   comparisonRows as staticComparisonRows,
@@ -54,6 +58,7 @@ import {
 } from './content-data';
 
 import { PRODUCT_META } from './product-meta';
+import type { ReviewsSummary, UGCPost } from './content-data';
 
 export type {
   PhilosophyPrinciple,
@@ -68,6 +73,8 @@ export type {
   ResultsTimelineStep,
   HealthBenefit,
   Testimonial,
+  ReviewsSummary,
+  UGCPost,
   BlogPost,
   BlogCategory,
   ComparisonRow,
@@ -461,6 +468,45 @@ export async function getTestimonials() {
     authorName: String(e.fields.authorName ?? ''),
     authorRole: String(e.fields.authorDescriptor ?? ''),
     order:      Number(e.fields.order ?? 0),
+  }));
+}
+
+// ─── Reviews summary (homepage social-proof section) ──────────────────────────
+// Singleton entry, same fallback-on-error convention as getHomepageContent.
+// The overall rating itself is NOT a field here — it stays live from Supabase
+// (src/lib/reviews/supabase.ts) rather than editor-overridable, since a
+// manually-set rating would misrepresent real review data.
+export async function getReviewsSummary(): Promise<ReviewsSummary> {
+  const entry = await cfetchOne<ReviewsSummaryEntry>('reviewsSummary');
+  if (!entry) return staticReviewsSummary;
+  const f = entry.fields;
+  return {
+    sectionLabel:        String(f.sectionLabel ?? staticReviewsSummary.sectionLabel),
+    sectionHeading:      String(f.sectionHeading ?? staticReviewsSummary.sectionHeading),
+    ordersCount:         String(f.ordersCount ?? staticReviewsSummary.ordersCount),
+    ordersLabel:         String(f.ordersLabel ?? staticReviewsSummary.ordersLabel),
+    feltBenefitsPercent: Number(f.feltBenefitsPercent ?? staticReviewsSummary.feltBenefitsPercent),
+    feltBenefitsLabel:   String(f.feltBenefitsLabel ?? staticReviewsSummary.feltBenefitsLabel),
+  };
+}
+
+// ─── UGC posts (homepage social-proof carousel) ────────────────────────────────
+// Unlike every other getX() here, an empty result is NOT collapsed into the
+// static fallback — zero real UGC entries curated yet is a legitimate state
+// (not an error to paper over with placeholder photos in production). Only a
+// genuine fetch failure (items === null) falls back, and the static fallback
+// itself is an empty array — see content-data.ts.
+export async function getUGCPosts(): Promise<UGCPost[]> {
+  const items = await cachedFetch<UGCPostEntry>('ugcPost', {
+    order: ['fields.order'],
+  });
+  if (items === null) return staticUgcPosts;
+  return items.map((e) => ({
+    id:       e.sys.id,
+    imageUrl: assetUrl(e.fields.image as any) || '',
+    caption:  String(e.fields.caption ?? ''),
+    handle:   String(e.fields.handle ?? ''),
+    order:    Number(e.fields.order ?? 0),
   }));
 }
 

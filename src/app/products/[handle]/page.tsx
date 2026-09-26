@@ -4,7 +4,7 @@ import Image from 'next/image';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { getProduct, getProducts } from '@/lib/shopify';
-import { getHealthBenefits, getResultsTimelineSteps, getIngredients, getProductMeta, getTestimonials, getProductHero, getTakeFlowSteps } from '@/lib/content';
+import { getHealthBenefits, getResultsTimelineSteps, getIngredients, getProductMeta, getProductHero, getTakeFlowSteps } from '@/lib/content';
 import { servicePillars } from '@/lib/content-data';
 
 export async function generateMetadata({ params }: { params: Promise<{ handle: string }> }): Promise<Metadata> {
@@ -44,13 +44,18 @@ import HealthCenter from './HealthCenter';
 import MainBenefits from '@/app/components/MainBenefits';
 import ProductNavTabs from './ProductNavTabs';
 import ProductPageInit from './ProductPageInit';
-import { TestimonialCarousel } from '@/components/ui/testimonial-carousel';
+import { TrustBadge } from '@/components/reviews/TrustBadge';
+import { ReviewsGrid } from '@/components/reviews/ReviewsGrid';
+import { ReviewsSummaryPanel } from '@/components/reviews/ReviewsSummaryPanel';
 
 
-export default async function ProductPage({ params, searchParams }: { params: Promise<{ handle: string }>; searchParams: Promise<{ campaign?: string }> }) {
+export default async function ProductPage({ params, searchParams }: { params: Promise<{ handle: string }>; searchParams: Promise<{ campaign?: string; rating?: string; page?: string }> }) {
   const { handle } = await params;
-  const { campaign } = await searchParams;
-  const [product, allProducts, healthBenefits, timelineSteps, ingredients, meta, testimonials, takeFlowSteps] = await Promise.all([getProduct(handle), getProducts(), getHealthBenefits(campaign), getResultsTimelineSteps(), getIngredients(), getProductMeta(), getTestimonials(), getTakeFlowSteps()]);
+  const { campaign, rating: ratingParam, page: pageParam } = await searchParams;
+  const ratingFilter = ratingParam ? Number(ratingParam) : undefined;
+  const validRatingFilter = ratingFilter && ratingFilter >= 1 && ratingFilter <= 5 ? ratingFilter : undefined;
+  const currentPage = pageParam ? Math.max(1, Number(pageParam) || 1) : 1;
+  const [product, allProducts, healthBenefits, timelineSteps, ingredients, meta, takeFlowSteps] = await Promise.all([getProduct(handle), getProducts(), getHealthBenefits(campaign), getResultsTimelineSteps(), getIngredients(), getProductMeta(), getTakeFlowSteps()]);
 
   if (!product) notFound();
 
@@ -86,6 +91,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
         <div className="md:hidden space-y-1.5 pb-4">
           <p className="text-xs tracking-[0.16em] uppercase font-semibold bg-gradient-to-r from-brand to-ink bg-clip-text text-transparent">Cognitive Performance Formula</p>
           <h1 className="flow-h1">{heroHeadline}</h1>
+          <TrustBadge />
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-y-6 md:gap-y-0 items-start">
@@ -95,6 +101,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
             <div className="hidden md:block space-y-2">
               <p className="text-xs tracking-[0.16em] uppercase font-semibold bg-gradient-to-r from-brand to-ink bg-clip-text text-transparent">Cognitive Performance Formula</p>
               <h1 className="text-2xl md:text-3xl font-semibold tracking-[-0.02em] leading-tight">{heroHeadline}</h1>
+              <TrustBadge />
             </div>
 
             {variants.length > 1 && (
@@ -198,7 +205,15 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
           <div className="mb-6 space-y-2">
             <h2 className="flow-h2">What our clients have said.</h2>
           </div>
-          <TestimonialCarousel testimonials={testimonials} />
+          <div className="pb-8 mb-8 border-b border-border-subtle">
+            <ReviewsSummaryPanel basePath={`/products/${handle}`} activeRating={validRatingFilter} />
+          </div>
+          <ReviewsGrid
+            pageSize={4}
+            page={currentPage}
+            rating={validRatingFilter}
+            basePath={`/products/${handle}`}
+          />
         </div>
       </section>
 

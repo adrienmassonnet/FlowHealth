@@ -140,6 +140,22 @@ export interface TeamMemberFields extends BaseFields {
   order: number;
 }
 
+export interface ReviewsSummaryFields extends BaseFields {
+  sectionLabel: string;
+  sectionHeading: string;
+  ordersCount: string;
+  ordersLabel: string;
+  feltBenefitsPercent: number;
+  feltBenefitsLabel: string;
+}
+
+export interface UGCPostFields extends BaseFields {
+  image: Asset;
+  caption: string;
+  handle: string;
+  order?: number;
+}
+
 export interface TestimonialFields extends BaseFields {
   quote: string;
   authorName: string;
@@ -376,6 +392,8 @@ export type ProductHeroSkeleton      = EntrySkeletonType<ProductHeroFields,     
 export type ContentTagSkeleton       = EntrySkeletonType<ContentTagFields,       'contentTag'>;
 export type FeatureCardSkeleton      = EntrySkeletonType<FeatureCardFields,      'featureCard'>;
 export type TeamMemberSkeleton       = EntrySkeletonType<TeamMemberFields,       'teamMember'>;
+export type ReviewsSummarySkeleton   = EntrySkeletonType<ReviewsSummaryFields,   'reviewsSummary'>;
+export type UGCPostSkeleton          = EntrySkeletonType<UGCPostFields,          'ugcPost'>;
 export type TestimonialSkeleton      = EntrySkeletonType<TestimonialFields,      'testimonial'>;
 export type FaqItemSkeleton          = EntrySkeletonType<FaqItemFields,          'faqItem'>;
 export type BlogPostSkeleton         = EntrySkeletonType<BlogPostFields,         'blogPost'>;
@@ -406,6 +424,8 @@ export type ProductHeroEntry      = Entry<ProductHeroSkeleton>;
 export type ContentTagEntry       = Entry<ContentTagSkeleton>;
 export type FeatureCardEntry      = Entry<FeatureCardSkeleton>;
 export type TeamMemberEntry       = Entry<TeamMemberSkeleton>;
+export type ReviewsSummaryEntry   = Entry<ReviewsSummarySkeleton>;
+export type UGCPostEntry          = Entry<UGCPostSkeleton>;
 export type TestimonialEntry      = Entry<TestimonialSkeleton>;
 export type FaqItemEntry          = Entry<FaqItemSkeleton>;
 export type BlogPostEntry         = Entry<BlogPostSkeleton>;

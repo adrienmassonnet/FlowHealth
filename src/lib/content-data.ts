@@ -35,6 +35,8 @@ export interface HomepageFeatureCard { title: string; body: string; imageUrl: st
 export interface ResultsTimelineStep { period: string; title: string; bullets: string; order: number; }
 export interface HealthBenefit { number: string; label: string; title: string; ingredients: string; description: string; imageUrl: string; imageAlt?: string; order: number; blogSlug?: string; }
 export interface Testimonial { quote: string; authorName: string; authorRole: string; order: number; }
+export interface ReviewsSummary { sectionLabel: string; sectionHeading: string; ordersCount: string; ordersLabel: string; feltBenefitsPercent: number; feltBenefitsLabel: string; }
+export interface UGCPost { id: string; imageUrl: string; caption: string; handle: string; order: number; }
 export interface BlogPost { title: string; slug: string; excerpt: string; coverImageUrl: string; category: string; tags: string[]; publishedDate: string; readTime: string; featured: boolean; order: number; body: any; }
 export interface ComparisonRow { topic: string[]; feature: string; othersLabel: string; order: number; }
 export interface SavingsSupplement { name: string; monthlyPriceCHF: number; order: number; }
@@ -189,6 +191,25 @@ export const healthBenefits: HealthBenefit[] = [
 export const testimonials: Testimonial[] = [
   { quote: `Flow changed how I approach my mornings. After three weeks, my focus is sharper and I feel noticeably calmer under pressure. It's become non-negotiable for me.`, authorName: `Sarah K.`, authorRole: `Flow customer`, order: 1 }
 ];
+
+// Fallback while the `reviewsSummary` Contentful entry doesn't exist yet —
+// deliberately no fabricated numbers (0% / no orders count) rather than a
+// placeholder that could be mistaken for a real claim before an editor sets
+// real values. See CLAUDE.md's compliance note.
+export const reviewsSummary: ReviewsSummary = {
+  sectionLabel: `Real stories`,
+  sectionHeading: `What Flow customers are saying.`,
+  ordersCount: ``,
+  ordersLabel: `orders last month`,
+  feltBenefitsPercent: 0,
+  feltBenefitsLabel: `of respondents felt noticeable benefits`,
+};
+
+// Fallback while no `ugcPost` entries exist in Contentful yet — empty on
+// purpose (see getUGCPosts in content.ts): an empty UGC collection is a
+// legitimate state (no real posts curated yet), not an error to paper over
+// with placeholder photos in production.
+export const ugcPosts: UGCPost[] = [];
 
 // Fallback taxonomy for the blog index filter pills. Contentful (`contentTag`,
 // dimension `blogCategory`) is the editor-managed source of truth; this is

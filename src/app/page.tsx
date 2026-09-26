@@ -13,6 +13,10 @@ import NeurotransmitterSection from '@/app/components/NeurotransmitterSection';
 import InnerVitalitySection from '@/app/components/InnerVitalitySection';
 import ValuesStandForSection from '@/app/components/ValuesStandForSection';
 import { StepCard } from '@/app/components/StepCard';
+import { TrustBadge } from '@/components/reviews/TrustBadge';
+import { SocialProofSection } from '@/components/reviews/SocialProofSection';
+import { USE_MOCK_REVIEWS } from '@/lib/reviews/supabase';
+import { mockReviewsSummary } from '@/lib/reviews/mock-data';
 import { FAQ } from '@/components/ui/faq-tabs';
 import { faqCategories as categories } from '@/lib/content-data';
 import {
@@ -20,16 +24,25 @@ import {
   getFeaturedIngredients,
   getProductMeta,
   getFaqItems,
+  getReviewsSummary,
 } from '@/lib/content';
 
 export default async function HomePage() {
-  const [products, cms, featuredIngredients, meta, faqItems] = await Promise.all([
+  const [products, cms, featuredIngredients, meta, faqItems, reviewsSummaryReal] = await Promise.all([
     getProducts(),
     getHomepageContent(),
     getFeaturedIngredients(),
     getProductMeta(),
     getFaqItems(),
+    getReviewsSummary(),
   ]);
+
+  // Real Contentful data always wins once published (ordersCount is only
+  // ever empty in the static fallback — see content-data.ts). Until then,
+  // USE_MOCK_REVIEWS fills in with local-only preview content, same as the
+  // rest of the review system's mock data.
+  const reviewsSummary =
+    USE_MOCK_REVIEWS && !reviewsSummaryReal.ordersCount ? mockReviewsSummary : reviewsSummaryReal;
 
   const faqData = faqItems.reduce((acc, item) => {
     if (!acc[item.category]) acc[item.category] = [];
@@ -84,6 +97,7 @@ export default async function HomePage() {
               >
                 Get Flow
               </TrackedLink>
+              <TrustBadge tone="dark" className="mt-3" />
             </HeroText>
           </div>
         </div>
@@ -244,6 +258,35 @@ export default async function HomePage() {
       </section>
 
       <BrainSection />
+
+      {/* Reviews / UGC */}
+      <section className="bg-white border-t border-ink/[0.06]">
+        <div className="flow-container py-14 md:py-24">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+            <div className="max-w-xl space-y-2">
+              <ScrollReveal variant="fade">
+                <p className="text-xs tracking-[0.16em] uppercase font-semibold bg-gradient-to-r from-brand to-ink bg-clip-text text-transparent">
+                  {reviewsSummary.sectionLabel}
+                </p>
+              </ScrollReveal>
+              <ScrollReveal variant="fadeUp" delay={0.06}>
+                <h2 className="flow-h2">{reviewsSummary.sectionHeading}</h2>
+              </ScrollReveal>
+            </div>
+            <TrackedLink
+              href="/pages/reviews"
+              clarityEvent="homepage_view_all_reviews"
+              className="shrink-0 inline-flex items-center gap-2 text-xs tracking-[0.08em] uppercase font-medium text-ink/45 hover:text-ink transition-colors duration-200"
+            >
+              Read all reviews
+              <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                <path d="M2.5 6H9.5M6.5 3L9.5 6L6.5 9" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"/>
+              </svg>
+            </TrackedLink>
+          </div>
+          <SocialProofSection summary={reviewsSummary} />
+        </div>
+      </section>
 
       {/* FAQ */}
       <section className="bg-white py-14 md:py-24">

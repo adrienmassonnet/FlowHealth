@@ -13,6 +13,11 @@ export interface AttributeStat {
   percent: number;
 }
 
+// This file ships to production regardless of USE_MOCK_REVIEWS — it's the
+// real curated data source, not test data. Keep every percent at 0 until
+// Adrien has real numbers to enter; fake attribute stats belong in
+// mock-data.ts's mockAttributeStats, gated the same way as every other
+// review surface.
 export const reviewAttributeStats: {
   updatedAt: string;
   attributes: AttributeStat[];
