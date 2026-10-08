@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import Image from 'next/image';
-import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
 import { EASE, DURATION } from '@/lib/animation';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -135,13 +134,6 @@ export function TestimonialCarousel({ testimonials }: { testimonials: Testimonia
           </button>
         </div>
 
-        <Link
-          href="/pages/reviews"
-          onClick={() => trackEvent('homepage_reviews_read_all')}
-          className="text-xs tracking-[0.1em] uppercase text-ink/35 hover:text-ink/60 transition-colors duration-300"
-        >
-          Read all reviews →
-        </Link>
       </div>
     </div>
   );

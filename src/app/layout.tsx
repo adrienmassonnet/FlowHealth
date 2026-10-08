@@ -135,7 +135,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </ChromeVisibility>
         {children}
         <footer className="footer-gradient text-white/50 mt-12">
-          <div className="flow-container py-16 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-10 lg:gap-16">
+          <div className="flow-container py-16 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-10 lg:gap-16">
 
             {/* About Flow */}
             <div className="space-y-4">
@@ -146,18 +146,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   { label: 'Our Product', href: '/pages/our-product' },
                   { label: 'Legal notice', href: '/pages/legal-notice' },
                   { label: 'Blogs', href: '/pages/blog-posts' },
-                ].map((l) => (
-                  <li key={l.label}><TrackedLink href={l.href} clarityEvent={`footer_link_${l.label.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`} className="hover:text-white transition-colors">{l.label}</TrackedLink></li>
-                ))}
-              </ul>
-            </div>
-
-            {/* Community */}
-            <div className="space-y-4">
-              <p className="text-white text-xs font-semibold tracking-[0.12em] uppercase">Community</p>
-              <ul className="space-y-3 text-xs">
-                {[
-                  { label: 'Reviews', href: '/pages/reviews' },
                 ].map((l) => (
                   <li key={l.label}><TrackedLink href={l.href} clarityEvent={`footer_link_${l.label.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`} className="hover:text-white transition-colors">{l.label}</TrackedLink></li>
                 ))}

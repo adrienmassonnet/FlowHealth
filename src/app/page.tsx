@@ -273,16 +273,6 @@ export default async function HomePage() {
                 <h2 className="flow-h2">{reviewsSummary.sectionHeading}</h2>
               </ScrollReveal>
             </div>
-            <TrackedLink
-              href="/pages/reviews"
-              clarityEvent="homepage_view_all_reviews"
-              className="shrink-0 inline-flex items-center gap-2 text-xs tracking-[0.08em] uppercase font-medium text-ink/45 hover:text-ink transition-colors duration-200"
-            >
-              Read all reviews
-              <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
-                <path d="M2.5 6H9.5M6.5 3L9.5 6L6.5 9" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"/>
-              </svg>
-            </TrackedLink>
           </div>
           <SocialProofSection summary={reviewsSummary} />
         </div>
