@@ -24,7 +24,10 @@ type ServerEventName =
   | 'gap_return'
   | 'shopify_order_not_found'
   | 'magic_link_success'
-  | 'magic_link_fail';
+  | 'magic_link_fail'
+  | 'support_request_submitted'
+  | 'support_case_closed'
+  | 'support_repeat_claim';
 
 // Anonymous aggregate events only — no identify(), no alias(), no email as distinctId.
 // Use a stable anonymous ID (Supabase profile.id or device token) so counts are deduplicated

@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'crypto';
 import { db } from '@/lib/support/db';
 import { sendGa4Event } from '@/lib/support/ga4-server';
+import { captureServerEvent } from '@/lib/ritual/posthog';
 import { RES_TAGS } from '@/lib/support/config';
 import { findCustomerByEmail, parseClaims, saveClaims, type Claim } from '@/lib/support/shopify';
 
@@ -75,6 +76,9 @@ export async function POST(req: Request) {
   await sendGa4Event('support_case_closed', {
     issue_type: row.issue_type, resolution: res.replace(/^res-/, ''), days_to_close: days,
   }, row.ga_client_id);
+  await captureServerEvent(`support:${ticketId}`, 'support_case_closed', {
+    issue_type: row.issue_type, resolution: res.replace(/^res-/, ''), days_to_close: days,
+  });
 
   // Claim history on the Shopify customer. Reactions are logged but never counted.
   const isReaction = row.issue_type === 'reaction';

@@ -6,6 +6,7 @@ import { hashValue } from '@/lib/support/crypto';
 import { db, daysAgo, hoursAgo } from '@/lib/support/db';
 import { addCustomerMessage, addInternalNote, createTicket, ticketUrl, uploadAttachment, type Attachment } from '@/lib/support/gorgias';
 import { sendGa4Event } from '@/lib/support/ga4-server';
+import { captureServerEvent } from '@/lib/ritual/posthog';
 import { clientIp, gaClientId } from '@/lib/support/http';
 import { sendAlert, sendKlaviyoEvent } from '@/lib/support/klaviyo';
 import { readToken, sendNotFoundEmail, type TokenPayload } from '@/lib/support/order-check';
@@ -265,6 +266,12 @@ export async function POST(req: Request) {
     ref,
   );
 
+  // PostHog: anonymous per-case events. The distinct id is the ticket ref, never an email.
+  await captureServerEvent(`support:${ref}`, 'support_request_submitted', {
+    issue_type: issue, country_group: group, customer_status: customerStatus,
+    order_verified: Boolean(verified), gorgias_ok: Boolean(ticketId), photo_count: attachments.length,
+  });
+
   if (issue === 'reaction') {
     await sendAlert('Support Urgent Alert', { reason: 'reaction', ref, issue_type: issue, ticket_url: ticketId ? ticketUrl(ticketId) : undefined });
   }
@@ -282,6 +289,7 @@ export async function POST(req: Request) {
       past_tickets: countedClaims.map((c) => ({ ticket_id: c.ticket_id, url: ticketUrl(c.ticket_id), date: c.date.slice(0, 10), resolution: c.resolution })),
     });
     await sendGa4Event('support_repeat_claim', { issue_type: issue, claim_count: countedClaims.length }, gaId);
+    await captureServerEvent(`support:${ref}`, 'support_repeat_claim', { issue_type: issue, claim_count: countedClaims.length });
   }
 
   return Response.json({ ok: true, ref, customer_status: customerStatus, country_group: group, duplicate: false });
