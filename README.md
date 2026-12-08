@@ -1,6 +1,6 @@
 # Flow Health — Storefront
 
-Headless e-commerce storefront for [flow-health.ch](https://www.flow-health.ch). Shopify handles inventory and checkout; Next.js handles everything visible.
+Headless e-commerce storefront for [flowhealth.ch](https://www.flowhealth.ch). Shopify handles inventory and checkout; Next.js handles everything visible.
 
 ## Tech Stack
 

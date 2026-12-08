@@ -39,6 +39,8 @@
     "/var/folders/mj/rtmvrpfx48j_22gf3vyp4csm0000gn/T/flowhealth-next/dev/types/**/*.ts"
   ],
   "exclude": [
-    "node_modules"
+    "node_modules",
+    "content-engine",
+    "ritual-content-studio"
   ]
 }
